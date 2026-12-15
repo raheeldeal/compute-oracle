@@ -12,7 +12,15 @@ Nowcasts the monthly average of the Ornn GPU rental price index (OCPI) and paper
 4. **Paper trade.** We buy whichever side has at least 5c of edge after Polymarket's taker fee (`shares * 0.05 * p * (1-p)`). Sizing is quarter Kelly with a $500 cap per market and $1,500 per event. We only trade months settling within 45 days, and model probabilities are clamped to [0.03, 0.97].
 5. **Report.** `reports/latest.md`, plus one file per day in `reports/daily/`.
 
-GitHub Actions runs this twice a day (`.github/workflows/daily.yml`) and commits the data and the report.
+GitHub Actions runs the full pipeline twice a day (`daily.yml`). It also snapshots Ornn, Polymarket quotes and Vast listings every hour (`snapshot.yml`), and commits the data.
+
+## Where the edge could come from
+
+The model code isn't a moat. Anyone with Claude can write it in an afternoon. The candidates are:
+
+1. **Data nobody can backfill.** Ornn's free tier shows only 3 months. Vast and Polymarket keep no history of listings or order books. Every hourly snapshot here is a dataset a late copycat can't rebuild.
+2. **A leading signal.** If marketplace asks or utilisation move before transacted prices, the bot knows the next index print before the market prices it in. `oracle/leadlag.py` measures this as data accumulates. It needs 21+ days.
+3. **Discipline at small size.** These markets trade $1-4M per event. Professionals ignore them, while humans anchor and react late. Edge here is real but capped.
 
 ## Run locally
 
@@ -37,4 +45,5 @@ python -m oracle.cli backtest   # calibration only
 - Only about 2.5 months of history, so calibration is thin.
 - B200 trends, and the model misses that, so it's excluded from trading.
 - Kalshi GPU markets look dormant (Dec 2026 was finalized early), so there's no Kalshi collector yet.
-- The model doesn't use Vast or SF Compute supply data yet. That's the next edge.
+- Vast listings are collected hourly but not yet in the model; they go in once lead-lag shows a significant lead.
+- SF Compute has no public price API. It needs an account and API key, stored as a GitHub Actions secret, never in the repo.

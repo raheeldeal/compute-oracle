@@ -1,6 +1,7 @@
 """Daily run: collect -> calibrate -> nowcast -> paper trade -> report.
 
     python -m oracle.cli run          # full pipeline (what CI runs)
+    python -m oracle.cli snapshot     # collectors only (what the hourly job runs)
     python -m oracle.cli backtest     # backtest only, prints summary
 """
 from __future__ import annotations
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from oracle import backtest, paper, report
+from oracle import backtest, leadlag, paper, report
 from oracle.model import month_average_samples, prob_above
 from oracle.sources import ornn, polymarket, vast
 
@@ -92,6 +93,22 @@ def resolutions_for(trades, quotes) -> dict:
     return res
 
 
+def snap_vast(ts: str) -> None:
+    try:
+        vast.append(DATA, [vast.snapshot(g, ts) for g in vast.GPU_NAMES])
+    except Exception as e:
+        print(f"vast snapshot failed: {e}")
+
+
+def snapshot() -> None:
+    """Hourly: grow the datasets nobody can backfill (quotes, listings, index)."""
+    ts = paper.now_ts()
+    collect()
+    polymarket.append_snapshot(DATA, polymarket.parse(polymarket.fetch_events(closed=False), ts))
+    snap_vast(ts)
+    print(f"snapshot {ts} done")
+
+
 def run() -> None:
     ts = paper.now_ts()
     today = date.fromisoformat(ts[:10])
@@ -102,10 +119,7 @@ def run() -> None:
     quotes = polymarket.parse(polymarket.fetch_events(closed=False), ts)
     polymarket.append_snapshot(DATA, quotes)
 
-    try:
-        vast.append(DATA, [vast.snapshot(g) for g in vast.GPU_NAMES])
-    except Exception as e:
-        print(f"vast snapshot failed: {e}")
+    snap_vast(ts)
 
     probs, dists = nowcast(series, cal, quotes)
     log_forecasts(ts, quotes, probs)
@@ -118,6 +132,7 @@ def run() -> None:
     book = paper.mark_to_market(trades, quotes)
 
     md = report.render(ts, series, cal, tradeable, dists, signals, new, trades, book, settled)
+    md += "\n" + "\n".join(leadlag.render(leadlag.analyse(DATA)))
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "daily").mkdir(exist_ok=True)
     (REPORTS / "latest.md").write_text(md)
@@ -127,10 +142,12 @@ def run() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["run", "backtest"])
+    ap.add_argument("cmd", choices=["run", "snapshot", "backtest"])
     a = ap.parse_args()
     if a.cmd == "run":
         run()
+    elif a.cmd == "snapshot":
+        snapshot()
     else:
         print(json.dumps(calibrate(collect()), indent=2))
 

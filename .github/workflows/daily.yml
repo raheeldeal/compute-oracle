@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: daily-run
+  group: data-writer
   cancel-in-progress: false
 
 jobs:
@@ -30,4 +30,4 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add data reports
           git diff --cached --quiet || git commit -m "Daily run $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

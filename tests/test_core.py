@@ -50,3 +50,25 @@ def test_parse_polymarket_event():
         "bestBid": 0.37, "bestAsk": 0.38, "volume": "100", "closed": False}]}]
     q = parse(ev, "ts")[0]
     assert (q.gpu, q.month, q.strike, q.bid, q.ask) == ("h100", "2026-12", 2.9, 0.37, 0.38)
+
+
+def test_vast_weighted_quantile():
+    from oracle.sources.vast import _wquantile
+    px, w = np.array([1.0, 2.0, 10.0]), np.array([1.0, 8.0, 1.0])
+    assert _wquantile(px, w, 0.5) == 2.0
+
+
+def test_leadlag_detects_known_lead(tmp_path):
+    from datetime import date, timedelta
+    from oracle import leadlag
+    from oracle.sources import ornn, vast
+    rng = np.random.default_rng(0)
+    n = 60
+    sig = np.exp(np.cumsum(0.05 * rng.standard_normal(n)))
+    idx = np.r_[np.ones(2), sig[:-2]] * 3  # index follows the listings 2 days later
+    days = [(date(2026, 10, 1) + timedelta(i)).isoformat() for i in range(n)]
+    (tmp_path / "ornn").mkdir()
+    (tmp_path / "ornn" / "h100.csv").write_text("date,value\n" + "".join(f"{d},{v}\n" for d, v in zip(days, idx)))
+    vast.append(tmp_path, [{"ts": d + "T00:00:00Z", "gpu": "h100", "p50": s} for d, s in zip(days, sig)])
+    res = leadlag.analyse(tmp_path)["h100:p50"]
+    assert res["best_lead"]["lag_days"] == 2 and res["best_lead"]["significant"]
