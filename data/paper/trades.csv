@@ -5,3 +5,5 @@ ts,event_slug,gpu,month,strike,side,price,shares,fee,cost,model_p,edge,status,pn
 2026-12-15T00:02:34Z,h100-average-rental-price-in-december-2026,h100,2026-12,2.9,YES,0.38,1315.79,15.50001,515.5,0.6069,0.2151,open,0.0
 2026-12-15T00:02:34Z,h100-average-rental-price-in-december-2026,h100,2026-12,3.0,YES,0.12,1550.66,8.18748,194.27,0.1855,0.0602,open,0.0
 2026-12-15T00:02:34Z,h200-average-rental-price-in-december-2026,h200,2026-12,6.25,NO,0.75,666.67,6.25003,506.25,0.8312,0.0718,open,0.0
+2026-12-15T00:36:20Z,h200-average-rental-price-in-december-2026,h200,2026-12,5.75,YES,0.8,625.0,5.0,505.0,0.8587,0.0506,open,0.0
+2026-12-15T00:36:20Z,h200-average-rental-price-in-december-2026,h200,2026-12,6.5,NO,0.9,543.06,2.44377,491.2,0.9639,0.0594,open,0.0
