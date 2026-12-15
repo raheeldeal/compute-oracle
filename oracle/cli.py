@@ -16,7 +16,7 @@ import numpy as np
 
 from oracle import backtest, leadlag, paper, report
 from oracle.model import month_average_samples, prob_above
-from oracle.sources import ornn, polymarket, vast
+from oracle.sources import ornn, polymarket, runpod, vast
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -98,6 +98,10 @@ def snap_vast(ts: str) -> None:
         vast.append(DATA, [vast.snapshot(g, ts) for g in vast.GPU_NAMES])
     except Exception as e:
         print(f"vast snapshot failed: {e}")
+    try:
+        runpod.append(DATA, runpod.snapshot(ts))
+    except Exception as e:
+        print(f"runpod snapshot failed: {e}")
 
 
 def snapshot() -> None:

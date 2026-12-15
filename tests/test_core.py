@@ -70,5 +70,5 @@ def test_leadlag_detects_known_lead(tmp_path):
     (tmp_path / "ornn").mkdir()
     (tmp_path / "ornn" / "h100.csv").write_text("date,value\n" + "".join(f"{d},{v}\n" for d, v in zip(days, idx)))
     vast.append(tmp_path, [{"ts": d + "T00:00:00Z", "gpu": "h100", "p50": s} for d, s in zip(days, sig)])
-    res = leadlag.analyse(tmp_path)["h100:p50"]
+    res = leadlag.analyse(tmp_path)["vast h100:p50"]
     assert res["best_lead"]["lag_days"] == 2 and res["best_lead"]["significant"]

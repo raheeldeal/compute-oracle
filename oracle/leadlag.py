@@ -1,6 +1,6 @@
 """Do marketplace listings lead the Ornn index, and by how many days?
 
-For each GPU and each Vast signal (median ask, utilisation), we average the
+For each GPU and each signal (Vast median ask and utilisation, Runpod stock level), we average the
 snapshots per UTC day, take daily changes, and correlate signal change on day
 t-k with Ornn change on day t, for k = 0..MAX_LAG. A real lead shows up as a
 significant correlation at k >= 1.
@@ -15,14 +15,14 @@ from pathlib import Path
 
 import numpy as np
 
-from oracle.sources import ornn, vast
+from oracle.sources import ornn, runpod, vast
 
 MAX_LAG = 7
 MIN_DAYS = 21
 SIGNALS = ["p50", "utilisation"]
 
 
-def daily_vast(rows: list[dict], gpu: str, field: str) -> dict[str, float]:
+def daily_series(rows: list[dict], gpu: str, field: str) -> dict[str, float]:
     by_day = defaultdict(list)
     for r in rows:
         if r["gpu"] == gpu and r.get(field) not in (None, ""):
@@ -31,34 +31,39 @@ def daily_vast(rows: list[dict], gpu: str, field: str) -> dict[str, float]:
 
 
 def analyse(data_dir: Path) -> dict:
-    rows = vast.load(data_dir)
+    sources = [("vast", vast.load(data_dir), SIGNALS), ("runpod", runpod.load(data_dir), ["stock"])]
     out = {}
-    for gpu in vast.GPU_NAMES:
-        idx = dict(ornn.load(data_dir, gpu))
-        for field in SIGNALS:
-            sig = daily_vast(rows, gpu, field)
-            days = sorted(set(sig) & set(idx))
-            key = f"{gpu}:{field}"
-            if len(days) < MIN_DAYS:
-                out[key] = {"status": f"not enough data ({len(days)} of {MIN_DAYS} days)"}
-                continue
-            s = np.diff(np.log([sig[d] for d in days])) if field == "p50" else np.diff([sig[d] for d in days])
-            o = np.diff(np.log([idx[d] for d in days]))
-            res = []
-            for k in range(MAX_LAG + 1):
-                a, b = (s[:-k], o[k:]) if k else (s, o)
-                if len(a) < 10:
-                    break
-                r = float(np.corrcoef(a, b)[0, 1])
-                res.append({"lag_days": k, "r": round(r, 3), "n": len(a),
-                            "significant": abs(r) > 2 / np.sqrt(len(a))})
-            best = max(res[1:], key=lambda x: abs(x["r"]), default=None)
-            out[key] = {"status": "ok", "best_lead": best, "by_lag": res}
+    for src, rows, signals in sources:
+        for gpu in sorted({r["gpu"] for r in rows}):
+            for field in signals:
+                out.update(_one(data_dir, src, rows, gpu, field))
     return out
 
 
+def _one(data_dir: Path, src: str, rows: list[dict], gpu: str, field: str) -> dict:
+    idx = dict(ornn.load(data_dir, gpu))
+    sig = daily_series(rows, gpu, field)
+    days = sorted(set(sig) & set(idx))
+    key = f"{src} {gpu}:{field}"
+    if len(days) < MIN_DAYS:
+        return {key: {"status": f"not enough data ({len(days)} of {MIN_DAYS} days)"}}
+    vals = [sig[d] for d in days]
+    s = np.diff(np.log(vals)) if field == "p50" else np.diff(vals)
+    o = np.diff(np.log([idx[d] for d in days]))
+    res = []
+    for k in range(MAX_LAG + 1):
+        a, b = (s[:-k], o[k:]) if k else (s, o)
+        if len(a) < 10 or np.std(a) == 0:
+            break
+        r = float(np.corrcoef(a, b)[0, 1])
+        res.append({"lag_days": k, "r": round(r, 3), "n": len(a),
+                    "significant": abs(r) > 2 / np.sqrt(len(a))})
+    best = max(res[1:], key=lambda x: abs(x["r"]), default=None)
+    return {key: {"status": "ok", "best_lead": best, "by_lag": res}}
+
+
 def render(res: dict) -> list[str]:
-    L = ["## Do Vast listings lead the index?", "",
+    L = ["## Do marketplace listings lead the index?", "",
          "| GPU : signal | Result |", "|---|---|"]
     for k, v in res.items():
         if v["status"] != "ok":
