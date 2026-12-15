@@ -1,0 +1,67 @@
+{
+  "bracket_days": 1920,
+  "events": [
+    "a100-november",
+    "a100-october",
+    "b200-november",
+    "b200-october",
+    "h100-november",
+    "h100-october",
+    "h200-november",
+    "h200-october"
+  ],
+  "brier_model": 0.0832,
+  "brier_market": 0.0855,
+  "logloss_model": 0.2762,
+  "logloss_market": 0.2747,
+  "paper_trades": 517,
+  "paper_pnl": 172.94,
+  "paper_roi": 0.003,
+  "win_rate": 0.549,
+  "by_gpu": {
+    "h100": {
+      "trades": 165,
+      "pnl": -1575.82,
+      "roi": -0.093
+    },
+    "h200": {
+      "trades": 118,
+      "pnl": -5021.12,
+      "roi": -0.414
+    },
+    "b200": {
+      "trades": 120,
+      "pnl": -2773.69,
+      "roi": -0.226
+    },
+    "a100": {
+      "trades": 114,
+      "pnl": 9543.56,
+      "roi": 0.819
+    }
+  },
+  "by_month": {
+    "october": {
+      "trades": 106,
+      "pnl": -2925.64,
+      "roi": -0.269
+    },
+    "november": {
+      "trades": 411,
+      "pnl": 3098.58,
+      "roi": 0.073
+    }
+  },
+  "by_side": {
+    "YES": {
+      "trades": 277,
+      "pnl": -668.18,
+      "roi": -0.023
+    },
+    "NO": {
+      "trades": 240,
+      "pnl": 841.12,
+      "roi": 0.035
+    }
+  }
+}
