@@ -1,5 +1,8 @@
 # compute-oracle
 
+**Open GPU Index (OGI):** https://raheeldeal.github.io/compute-oracle/ is a neutral, open-method on-demand GPU price index built from the hourly venue snapshots in `data/`, plus a quote checker for buyers. Method: `oracle/index.py` and `site/method.html`. Rebuild locally with `python -m oracle.cli site`. Deployed by `.github/workflows/pages.yml` after every data run.
+
+
 Nowcasts the monthly average of the Ornn GPU rental price index (OCPI) and paper-trades the Polymarket contracts that settle on it. Polymarket lists 32 such events for H100, H200, B200 and B300.
 
 **Paper trading only.** No code here can place a real order.
@@ -33,7 +36,9 @@ python -m oracle.cli backtest   # calibration only
 
 ## Layout
 
-- `oracle/sources/`: Ornn, Polymarket, Vast collectors
+- `oracle/sources/`: Ornn, Polymarket, Vast, Runpod, Spheron collectors
+- `oracle/index.py`: Open GPU Index calculation and site build
+- `site/`: static site (index, quote check, methodology, open data)
 - `oracle/model.py`: state-space nowcast
 - `oracle/backtest.py`: walk-forward scoring and spread calibration
 - `oracle/paper.py`: paper trading rules and ledger

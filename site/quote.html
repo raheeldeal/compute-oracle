@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check a GPU quote | Open GPU Index</title>
+<meta name="description" content="Paste a GPU cloud quote and see how it compares to a neutral on-demand index, what you might be overpaying, and what to negotiate.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hdr"></div>
+<main class="wrap">
+  <h1>Is your GPU quote fair?</h1>
+  <p class="lede">Enter the quote a provider sent you. We compare it to today's index and a published term-discount range, then show what to push back on. Runs in your browser. Nothing you type here is sent anywhere.</p>
+
+  <form class="card" id="f" onsubmit="return false">
+    <div class="row">
+      <div><label>GPU</label><select id="gpu"></select></div>
+      <div><label>Quoted price</label><input id="price" type="number" step="0.01" min="0" placeholder="e.g. 2.40"></div>
+      <div><label>Price unit</label><select id="unit">
+        <option value="gpuhr">per GPU-hour</option>
+        <option value="nodehr">per 8-GPU node-hour</option>
+        <option value="month">total per month</option>
+      </select></div>
+      <div><label>Number of GPUs</label><input id="n" type="number" min="1" value="8"></div>
+    </div>
+    <div class="row">
+      <div><label>Commitment</label><select id="term"></select></div>
+      <div><label>Setup</label><select id="setup">
+        <option value="single">Single node / no fabric</option>
+        <option value="cluster">Multi-node with InfiniBand or RoCE</option>
+      </select></div>
+      <div><label>Prepayment</label><select id="prepay">
+        <option value="none">None / monthly in arrears</option>
+        <option value="some">Partial upfront</option>
+        <option value="full">Full term upfront</option>
+      </select></div>
+    </div>
+    <button id="go">Check quote</button>
+  </form>
+
+  <div id="out" style="display:none">
+    <div class="card">
+      <div id="verdict"></div>
+      <div class="bar" id="bar"></div>
+      <table id="stats"></table>
+    </div>
+    <h2>What to check before you sign</h2>
+    <div class="card"><ul class="check" id="check"></ul></div>
+  </div>
+
+  <h2 id="help">Want a second pair of eyes?</h2>
+  <div class="card">
+    <p style="margin-top:0">Independent procurement help for teams spending roughly $20k to $2M a year on GPUs. We don't resell compute or take referral fees, so the advice has one side: yours.</p>
+    <ul class="check">
+      <li><b>Quote review.</b> A line-by-line read of your offer against the index and recent comparable deals, with a counter-offer you can send.</li>
+      <li><b>Run a mini-RFP.</b> We take your spec to 4 to 6 providers and bring back comparable bids.</li>
+      <li><b>Commit or stay flexible.</b> A plain model of on-demand vs reserved for your usage, so you don't lock in at the top.</li>
+    </ul>
+    <form id="cf" onsubmit="return false">
+      <div class="row">
+        <div><label>Name</label><input id="cname"></div>
+        <div><label>Company</label><input id="ccompany"></div>
+        <div><label>Work email</label><input id="cemail" type="email"></div>
+        <div><label>Annual GPU spend</label><select id="cspend">
+          <option>Under $20k</option><option selected>$20k to $200k</option><option>$200k to $2M</option><option>Over $2M</option></select></div>
+      </div>
+      <div style="margin-bottom:12px"><label>What do you need?</label><textarea id="cmsg" placeholder="e.g. 16x H100 for 6 months for fine-tuning, have two quotes, not sure about InfiniBand"></textarea></div>
+      <label style="font-weight:400;display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="cattach" checked style="width:auto"> Include my quote check above</label>
+      <button id="csend">Request a review</button>
+      <span class="note" id="cnote" style="margin-left:10px"></span>
+    </form>
+  </div>
+</main>
+<div id="ftr"></div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+header("quote.html");
+const HRS = 730, MONTHS = { on_demand: 1, "1_3mo": 2, "6mo": 6, "12mo": 12, "24mo": 24 };
+let D, last = null;
+
+loadIndex().then(d => {
+  D = d;
+  $("#gpu").innerHTML = Object.entries(d.gpus).map(([k, g]) => `<option value="${k}">${g.label} (OGI ${fmt(g.index)})</option>`).join("");
+  $("#term").innerHTML = Object.entries(d.term_bands).map(([k, b]) => `<option value="${k}" ${k === "12mo" ? "selected" : ""}>${b.label}</option>`).join("");
+  const q = new URLSearchParams(location.search);
+  for (const k of ["gpu", "price", "unit", "n", "term", "setup"]) if (q.get(k)) $("#" + k).value = q.get(k);
+  if (q.get("price")) check();
+});
+
+function check() {
+  const g = D.gpus[$("#gpu").value], n = Math.max(1, +$("#n").value || 1), raw = +$("#price").value;
+  if (!raw || !g.index) return;
+  const unit = $("#unit").value, term = $("#term").value, setup = $("#setup").value, prepay = $("#prepay").value;
+  const p = unit === "gpuhr" ? raw : unit === "nodehr" ? raw / 8 : raw / (n * HRS);
+  // Multi-node fabric clusters price above single-node marketplace listings, so
+  // reference them to the top of the venue range (datacenter list prices).
+  const ref = setup === "cluster" ? Math.max(g.index, g.high || g.index) : g.index;
+  const b = D.term_bands[term];
+  const extra = prepay === "full" ? 0.05 : prepay === "some" ? 0.02 : 0;
+  const lo = ref * (1 - b.hi - extra), hi = ref * (1 - b.lo - extra), mid = (lo + hi) / 2;
+  const months = MONTHS[term], hours = months * HRS * n;
+  let cls, t, s;
+  if (g.floor && p < g.floor) { cls = "warn"; t = "Below the spot floor"; s = `Cheaper than the cheapest spot or marketplace capacity we see (${fmt(g.floor)}). Possible, but check reliability, interruptibility, fabric and hidden fees before celebrating.`; }
+  else if (p < lo) { cls = "good"; t = "Sharp price"; s = "Below the typical range for this commitment. Lock the non-price terms below and move."; }
+  else if (p <= hi) { cls = "good"; t = "Fair"; s = "Inside the typical range for this commitment. Small gains left on price; spend your leverage on terms."; }
+  else if (p <= ref * 1.05) { cls = "warn"; t = "Room to negotiate"; s = term === "on_demand" ? "Around the on-demand index. Fine for flexibility; shop it if usage is steady." : "You're committing but paying close to on-demand. A commitment should buy a discount."; }
+  else { cls = "bad"; t = "Above market"; s = `More than ${pct(p / ref - 1)} over the ${setup === "cluster" ? "datacenter" : "on-demand"} reference. Push back or get competing bids.`; }
+  const over = Math.max(0, p - mid) * hours;
+  $("#verdict").innerHTML = `<div class="verdict ${cls}"><div class="t">${t}</div><div>${s}</div></div>`;
+  // range bar
+  const pts = [p, lo, hi, ref, g.floor].filter(v => v != null), mn = Math.min(...pts) * 0.9, mx = Math.max(...pts) * 1.06;
+  const X = v => ((v - mn) / (mx - mn) * 100).toFixed(2) + "%";
+  $("#bar").innerHTML = `<div class="track"></div><div class="band" style="left:${X(lo)};width:calc(${X(hi)} - ${X(lo)})"></div>
+    <div class="mk" style="left:${X((lo+hi)/2)};opacity:0"><span style="opacity:1;color:#0a7d5c;top:26px">typical range</span></div>
+    ${g.floor ? `<div class="mk" style="left:${X(g.floor)}"><span>floor ${fmt(g.floor)}</span></div>` : ""}
+    <div class="mk" style="left:${X(ref)}"><span>${setup === "cluster" ? "DC ref" : "OGI"} ${fmt(ref)}</span></div>
+    <div class="mk you" style="left:${X(p)}"><span>you ${fmt(p)}</span></div>`;
+  $("#stats").innerHTML = [
+    ["Your price, per GPU-hour", fmt(p, 3)],
+    [`${setup === "cluster" ? "Datacenter reference (top of venue range)" : "OGI on-demand"} for ${g.label}`, fmt(ref, 3)],
+    [`Typical range for ${b.label.toLowerCase()}${extra ? " with prepay" : ""}`, `${fmt(lo)} to ${fmt(hi)}`],
+    ["Your price vs reference", pct(p / ref - 1)],
+    [`Overpay vs middle of typical range, ${months} mo x ${n} GPUs`, over > 0 ? "$" + Math.round(over).toLocaleString() : "None"],
+  ].map(([a, v]) => `<tr><td>${a}</td><td class="n">${v}</td></tr>`).join("");
+  const C = [
+    "Price per GPU-hour, not per node: confirm the unit and what's in a node (CPU, RAM, local NVMe).",
+    setup === "cluster" ? "Fabric: InfiniBand or RoCE, rail-optimised, and the non-blocking ratio. Ask for NCCL all-reduce benchmark numbers." : "Do you need multi-node later? Ask what moving to a fabric cluster costs before you commit.",
+    "Egress and storage: per-GB egress, persistent storage price, and whether data transfer in is free.",
+    "SLA: uptime %, how a failed GPU is replaced, and the credit you get when it isn't.",
+    term === "on_demand" ? "Availability: on-demand can vanish in a crunch. Ask what capacity is guaranteed, if any." : "Exit: early termination fee, step-down rights if you need fewer GPUs, and upgrade path to newer chips at the same commitment.",
+    prepay !== "none" ? "Prepayment is credit risk on a provider. Ask for escrow, milestones, or a parent guarantee, and price in the discount you deserve for it." : "If you can prepay, ask what extra discount it buys. 3 to 7% is a common ask.",
+    "Delivery date: penalty if capacity isn't live on the agreed date.",
+  ];
+  $("#check").innerHTML = C.map(c => `<li>${c}</li>`).join("");
+  $("#out").style.display = "block";
+  last = { gpu: g.label, price_per_gpu_hr: +p.toFixed(3), quoted: `${raw} ${$("#unit").selectedOptions[0].text}`, gpus: n, term: b.label, setup: $("#setup").selectedOptions[0].text, verdict: t, ogi: ref, range: `${lo.toFixed(2)}-${hi.toFixed(2)}` };
+  history.replaceState(null, "", "?" + new URLSearchParams({ gpu: $("#gpu").value, price: raw, unit, n, term, setup }));
+}
+$("#go").onclick = check;
+
+$("#csend").onclick = () => {
+  const lines = [`Name: ${$("#cname").value}`, `Company: ${$("#ccompany").value}`, `Email: ${$("#cemail").value}`, `Annual GPU spend: ${$("#cspend").value}`, "", $("#cmsg").value];
+  if ($("#cattach").checked && last) lines.push("", "Quote check:", ...Object.entries(last).map(([k, v]) => `  ${k}: ${v}`));
+  const body = lines.join("\n");
+  if (OGI_CONFIG.contactUrl) {
+    navigator.clipboard?.writeText(body).catch(() => {});
+    $("#cnote").textContent = "Opening the request form. Your details are copied to the clipboard to paste in.";
+    window.open(OGI_CONFIG.contactUrl, "_blank");
+  } else if (OGI_CONFIG.contactEmail) {
+    location.href = `mailto:${OGI_CONFIG.contactEmail}?subject=${encodeURIComponent("GPU quote review: " + ($("#ccompany").value || ""))}&body=${encodeURIComponent(body)}`;
+    $("#cnote").textContent = "Opening your email app.";
+  } else {
+    $("#cnote").textContent = "Requests open in the next few days. Check back soon.";
+  }
+};
+</script>
+</body>
+</html>

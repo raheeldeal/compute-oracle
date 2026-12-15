@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open data | Open GPU Index</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hdr"></div>
+<main class="wrap">
+  <h1>Open data</h1>
+  <p class="lede">Everything behind the index, free to download and reuse with attribution. Refreshed hourly.</p>
+  <div class="card" style="padding:6px 10px"><table>
+    <tr><th>File</th><th>What it holds</th></tr>
+    <tr><td><a href="data/index.json">index.json</a></td><td>Current OGI, floor and venue prices per GPU, daily history, term bands</td></tr>
+    <tr><td><a href="data/raw/vast/offers.csv">vast/offers.csv</a></td><td>Hourly Vast.ai asks (p10, p50, p90), GPU counts, utilisation</td></tr>
+    <tr><td><a href="data/raw/runpod/prices.csv">runpod/prices.csv</a></td><td>Hourly Runpod Secure and Community prices and stock level</td></tr>
+    <tr><td><a href="data/raw/spheron/prices.csv">spheron/prices.csv</a></td><td>Hourly Spheron on-demand and spot prices</td></tr>
+    <tr><td><a href="data/raw/ornn/h100.csv">ornn/h100.csv</a> (also h200, b200, b300, a100)</td><td>Ornn OCPI daily values, archived past its 3-month free window (reference only)</td></tr>
+  </table></div>
+  <h2>Rebuild it yourself</h2>
+  <pre class="card" style="font:13px var(--mono);overflow:auto">git clone <span id="repo"></span>
+pip install -r requirements.txt
+python -m oracle.cli site   # writes _site/ with data/index.json</pre>
+</main>
+<div id="ftr"></div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>header("data.html"); $("#repo").textContent = OGI_CONFIG.repo;</script>
+</body>
+</html>

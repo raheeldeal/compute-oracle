@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open GPU Index: neutral on-demand GPU prices</title>
+<meta name="description" content="An independent, open-method GPU rental price index for H100, H200, B200, B300 and A100. Hourly, open data, no trading.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hdr"></div>
+<main class="wrap">
+  <h1>What a GPU-hour actually costs, today.</h1>
+  <p class="lede">An independent on-demand GPU price index for teams buying compute. Median of public prices across venues, updated hourly, with the method and every raw data point published. We don't trade, clear, or sell against it.</p>
+  <div><span class="pill" id="upd">Loading...</span><span class="pill" id="ver"></span><span class="pill">USD per GPU-hour</span></div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2 style="margin-top:0" id="ctitle">H100</h2>
+    <div class="legend" id="legend"></div>
+    <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
+    <p class="note" id="cnote"></p>
+  </div>
+
+  <h2>Venue prices behind the index</h2>
+  <div class="card" style="padding:6px 10px"><table id="venues"></table></div>
+  <p class="note">OGI = median of venue on-demand prices seen in the last 48 hours (min 2 venues). Floor = cheapest spot or marketplace ask. <a href="method.html">Full method</a>.</p>
+
+  <h2>Why a neutral index</h2>
+  <div class="why">
+    <div class="card"><b>No conflict</b>The firms publishing GPU indexes today also run exchanges, futures or lending against them. OGI has no book, so it has no reason to lean.</div>
+    <div class="card"><b>Built for small buyers</b>Reserved-rate indexes serve 1-year, thousand-GPU deals. OGI tracks on-demand and short-term prices, which is what a 20-person team actually pays.</div>
+    <div class="card"><b>Reproducible</b>Every number rebuilds from public CSVs and open code. If you think we're wrong, you can show it line by line.</div>
+  </div>
+
+  <div class="card" style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+    <div><b>Got a GPU quote on your desk?</b><br><span class="meta">Paste it in. See where it sits against the index and what to push back on.</span></div>
+    <a href="quote.html"><button>Check my quote</button></a>
+  </div>
+</main>
+<div id="ftr"></div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+header("index.html");
+const COLORS = { index: "var(--s1)", floor: "var(--s3)", ornn: "var(--s2)" };
+let D, sel = "h100";
+
+function tiles() {
+  $("#tiles").innerHTML = Object.entries(D.gpus).map(([k, g]) => `
+    <div class="tile ${k === sel ? "on" : ""}" data-k="${k}">
+      <div class="g">${g.label}</div>
+      <div class="v">${fmt(g.index)}<small>/hr</small></div>
+      <div class="r">floor ${fmt(g.floor)} · ${g.venues.length} venues</div>
+    </div>`).join("");
+  document.querySelectorAll(".tile").forEach(t => t.onclick = () => { sel = t.dataset.k; render(); });
+}
+
+function table() {
+  const g = D.gpus[sel];
+  $("#venues").innerHTML = `<tr><th>Venue</th><th class="n">On-demand</th><th class="n">Floor / spot</th><th class="n">vs OGI</th><th>Observed</th></tr>` +
+    g.venues.map(v => `<tr><td>${v.name}</td><td class="n">${fmt(v.price)}</td><td class="n">${fmt(v.floor)}</td>
+      <td class="n">${g.index ? pct(v.price / g.index - 1) : ""}</td>
+      <td class="meta">${ago(v.ts)}${v.source_date ? ` (page dated ${v.source_date})` : ""}</td></tr>`).join("") +
+    `<tr><td><b>OGI</b></td><td class="n"><b>${fmt(g.index)}</b></td><td class="n"><b>${fmt(g.floor)}</b></td><td></td><td></td></tr>` +
+    (g.ornn ? `<tr><td class="meta">Reference: Ornn OCPI (not an input)</td><td class="n meta">${fmt(g.ornn.value)}</td><td></td>
+      <td class="n meta">${g.index ? pct(g.ornn.value / g.index - 1) : ""}</td><td class="meta">${g.ornn.date}</td></tr>` : "");
+}
+
+function chart() {
+  const g = D.gpus[sel], H = g.history.slice(-120);
+  const series = [["index", "OGI on-demand"], ["floor", "OGI floor"], ["ornn", "Ornn OCPI (reference)"]];
+  $("#ctitle").textContent = g.label + " price history";
+  $("#legend").innerHTML = series.map(([k, n]) => `<span><i style="background:${COLORS[k]}"></i>${n}</span>`).join("");
+  const W = 960, Hh = 300, m = { l: 48, r: 16, t: 12, b: 26 };
+  const vals = H.flatMap(h => series.map(([k]) => h[k]).filter(v => v != null));
+  if (!vals.length) { $("#chart").innerHTML = "<p class='meta'>No history yet.</p>"; return; }
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.12 || 0.5; lo = Math.max(0, lo - pad); hi += pad;
+  const x = i => m.l + (H.length < 2 ? (W - m.l - m.r) / 2 : i * (W - m.l - m.r) / (H.length - 1));
+  const y = v => m.t + (hi - v) * (Hh - m.t - m.b) / (hi - lo);
+  const ticks = 5, grid = [...Array(ticks)].map((_, i) => lo + (hi - lo) * i / (ticks - 1));
+  let svg = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${g.label} price history">`;
+  svg += `<g class="grid">${grid.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g>`;
+  svg += `<g class="axis">${grid.map(v => `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(2)}</text>`).join("")}`;
+  const step = Math.max(1, Math.ceil(H.length / 6));
+  svg += H.map((h, i) => i % step === 0 ? `<text x="${x(i)}" y="${Hh - 6}" text-anchor="middle">${h.date.slice(5)}</text>` : "").join("") + `</g>`;
+  for (const [k] of series) {
+    const pts = H.map((h, i) => h[k] != null ? [x(i), y(h[k])] : null);
+    let d = "", pen = false;
+    pts.forEach(p => { if (!p) { pen = false; return; } d += (pen ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); pen = true; });
+    svg += `<path d="${d}" fill="none" stroke="${COLORS[k]}" stroke-width="2" stroke-linejoin="round"/>`;
+    pts.forEach((p, i) => { const solo = p && !pts[i - 1] && !pts[i + 1]; if (solo) svg += `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="${COLORS[k]}" stroke="#fff" stroke-width="2"/>`; });
+  }
+  svg += `<line id="xh" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--ink-3)" stroke-dasharray="3,3" opacity="0"/>`;
+  svg += `<rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${Hh}" fill="transparent" id="hit"/></svg>`;
+  $("#chart").innerHTML = svg + `<div class="tip" id="tip"></div>`;
+  const s = $("#chart svg"), tip = $("#tip"), xh = $("#xh");
+  $("#hit").onmousemove = e => {
+    const r = s.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(H.length - 1, Math.round((px - m.l) / ((W - m.l - m.r) / Math.max(1, H.length - 1)))));
+    const h = H[i];
+    xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("opacity", 1);
+    tip.innerHTML = `${h.date}<br>` + series.map(([k, n]) => `<span style="color:${COLORS[k]}">●</span> ${n}: ${fmt(h[k])}`).join("<br>");
+    tip.style.opacity = 1;
+    const left = x(i) * r.width / W; tip.style.left = (left > r.width * 0.65 ? left - tip.offsetWidth - 12 : left + 12) + "px"; tip.style.top = "20px";
+  };
+  $("#hit").onmouseleave = () => { tip.style.opacity = 0; xh.setAttribute("opacity", 0); };
+  const first = g.history.find(h => h.index != null);
+  $("#cnote").textContent = first ? `OGI history starts ${first.date}, the day hourly venue logging began. Ornn's series is shown for context back to ${H[0].date}.` : "";
+}
+
+function render() { tiles(); chart(); table(); }
+loadIndex().then(d => {
+  D = d;
+  $("#upd").textContent = "Updated " + ago(d.generated);
+  $("#ver").textContent = "Method v" + d.method_version;
+  render();
+});
+</script>
+</body>
+</html>

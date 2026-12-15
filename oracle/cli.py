@@ -3,6 +3,7 @@
     python -m oracle.cli run          # full pipeline (what CI runs)
     python -m oracle.cli snapshot     # collectors only (what the hourly job runs)
     python -m oracle.cli backtest     # backtest only, prints summary
+    python -m oracle.cli site         # build the public index site into _site/
 """
 from __future__ import annotations
 
@@ -14,9 +15,9 @@ from pathlib import Path
 
 import numpy as np
 
-from oracle import backtest, leadlag, paper, report
+from oracle import backtest, index, leadlag, paper, report
 from oracle.model import month_average_samples, prob_above
-from oracle.sources import ornn, polymarket, runpod, vast
+from oracle.sources import ornn, polymarket, runpod, spheron, vast
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -102,6 +103,10 @@ def snap_vast(ts: str) -> None:
         runpod.append(DATA, runpod.snapshot(ts))
     except Exception as e:
         print(f"runpod snapshot failed: {e}")
+    try:
+        spheron.append(DATA, spheron.snapshot(ts))
+    except Exception as e:
+        print(f"spheron snapshot failed: {e}")
 
 
 def snapshot() -> None:
@@ -146,12 +151,16 @@ def run() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["run", "snapshot", "backtest"])
+    ap.add_argument("cmd", choices=["run", "snapshot", "backtest", "site"])
     a = ap.parse_args()
     if a.cmd == "run":
         run()
     elif a.cmd == "snapshot":
         snapshot()
+    elif a.cmd == "site":
+        d = index.write_site(ROOT, ROOT / "_site")
+        for g, v in d["gpus"].items():
+            print(f"{g}: OGI {v['index']} floor {v['floor']} venues {len(v['venues'])}")
     else:
         print(json.dumps(calibrate(collect()), indent=2))
 

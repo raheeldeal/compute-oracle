@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methodology | Open GPU Index</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hdr"></div>
+<main class="wrap method">
+  <h1>Methodology, v0.1</h1>
+  <p class="lede">Short enough to read in three minutes. Every rule here is in <a id="code">oracle/index.py</a>, and every number rebuilds from the <a href="data.html">open data</a>.</p>
+
+  <h2>1. What OGI measures</h2>
+  <p>The price a buyer pays today for one GPU-hour on demand, with no commitment, in US dollars. It is a spot benchmark for small and mid-size buyers, not a reserved-rate or forward curve.</p>
+
+  <h2>2. Inputs</h2>
+  <p>Public prices, read hourly from venues we have no commercial relationship with:</p>
+  <table>
+    <tr><th>Venue</th><th>On-demand input</th><th>Floor input</th></tr>
+    <tr><td>Vast.ai marketplace</td><td>GPU-weighted median ask of available offers</td><td>10th percentile ask</td></tr>
+    <tr><td>Runpod Secure Cloud</td><td>List price</td><td>n/a</td></tr>
+    <tr><td>Runpod Community Cloud</td><td>List price</td><td>List price</td></tr>
+    <tr><td>Spheron</td><td>On-demand price</td><td>Spot price</td></tr>
+  </table>
+  <p>GPUs covered: H100 SXM, H200, B200, B300, A100 80GB. Not every venue lists every GPU.</p>
+
+  <h2>3. Calculation</h2>
+  <ol>
+    <li>Each venue contributes its latest observation, if it is under 48 hours old.</li>
+    <li><b>OGI</b> = median of eligible venue on-demand prices, equal weight per venue. Median so one venue can't move the index alone.</li>
+    <li>OGI is published only when at least 2 venues are eligible. Otherwise it shows n/a rather than a number we can't stand behind.</li>
+    <li><b>OGI Floor</b> = lowest eligible floor input: the cheapest capacity a flexible buyer can get right now.</li>
+    <li><b>Daily history</b>: per UTC day, each venue's median price that day, then the median across venues.</li>
+  </ol>
+
+  <h2>4. What is not an input</h2>
+  <p>Ornn's OCPI is shown on charts as a reference only. It is built from transactions we can't see, and its publisher also runs a market that settles on it. Comparing the two is useful. Mixing them would import the conflict OGI exists to avoid.</p>
+
+  <h2>5. Quote check ranges</h2>
+  <p>The quote checker compares a committed price to OGI minus a term discount. Those discount bands are a <b>v0 heuristic</b>, drawn from public reserved-vs-on-demand list pricing, not from observed deals:</p>
+  <table id="bands"></table>
+  <p>Full upfront prepayment shifts the range down a further 5%, partial 2%. Multi-node fabric clusters are compared to the top of the venue range, since marketplace single-node listings aren't comparable. We will replace these bands with medians from anonymised quotes once we have enough of them, and publish the count behind each band.</p>
+
+  <h2>6. Known limits</h2>
+  <ul>
+    <li>Few venues. Four public price sources is thin. Adding venues is the top priority, and each addition will be logged with a method version bump.</li>
+    <li>Asks, not trades. Marketplace asks and list prices sit above what large buyers transact at. OGI is what you'd pay walking in, which is the point for small buyers, but it is not a clearing price.</li>
+    <li>Short history. Hourly venue logging started 15 Dec 2026.</li>
+    <li>Spheron rebuilds its price pages every few days, so its observations can lag.</li>
+  </ul>
+
+  <h2>7. Governance</h2>
+  <ul>
+    <li>OGI's publisher takes no positions in GPU futures, prediction markets or compute resale linked to the index, and will disclose any change before it happens.</li>
+    <li>Method changes bump the version, are announced in the repo, and are never applied backwards without republishing the full history.</li>
+    <li>Corrections and challenges: open an issue on <a id="gh">GitHub</a>.</li>
+  </ul>
+</main>
+<div id="ftr"></div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+header("method.html");
+$("#code").href = OGI_CONFIG.repo + "/blob/main/oracle/index.py";
+$("#gh").href = OGI_CONFIG.repo + "/issues";
+loadIndex().then(d => {
+  $("#bands").innerHTML = "<tr><th>Commitment</th><th class='n'>Discount vs on-demand</th></tr>" +
+    Object.values(d.term_bands).map(b => `<tr><td>${b.label}</td><td class="n">${(b.lo*100).toFixed(0)}% to ${(b.hi*100).toFixed(0)}%</td></tr>`).join("");
+});
+</script>
+</body>
+</html>
