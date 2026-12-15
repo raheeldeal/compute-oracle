@@ -1,0 +1,40 @@
+# compute-oracle
+
+Nowcasts the monthly average of the Ornn GPU rental price index (OCPI) and paper-trades the Polymarket contracts that settle on it. Polymarket lists 32 such events for H100, H200, B200 and B300.
+
+**Paper trading only.** No code here can place a real order.
+
+## How it works
+
+1. **Collect.** Pull Ornn's free daily index for H100, H200, B200, B300 and A100. We store every value, so our history grows past Ornn's 3-month free window. We also log every Polymarket GPU quote and a Vast.ai on-demand price snapshot. Both are data we can't get back later.
+2. **Model.** Log index = slow random-walk level + AR(1) daily noise. It's fitted with a Kalman filter over a parameter grid, with posterior weights so parameter uncertainty carries into the forecast. The month average = known finalized days + simulated remaining days.
+3. **Calibrate.** A walk-forward backtest on completed months fits a spread multiplier per GPU. A GPU trades only if its calibrated 90% interval covers at least 80% of outcomes.
+4. **Paper trade.** We buy whichever side has at least 5c of edge after Polymarket's taker fee (`shares * 0.05 * p * (1-p)`). Sizing is quarter Kelly with a $500 cap per market and $1,500 per event. We only trade months settling within 45 days, and model probabilities are clamped to [0.03, 0.97].
+5. **Report.** `reports/latest.md`, plus one file per day in `reports/daily/`.
+
+GitHub Actions runs this twice a day (`.github/workflows/daily.yml`) and commits the data and the report.
+
+## Run locally
+
+```
+pip install -r requirements.txt
+python -m pytest -q tests
+python -m oracle.cli run        # full pipeline
+python -m oracle.cli backtest   # calibration only
+```
+
+## Layout
+
+- `oracle/sources/`: Ornn, Polymarket, Vast collectors
+- `oracle/model.py`: state-space nowcast
+- `oracle/backtest.py`: walk-forward scoring and spread calibration
+- `oracle/paper.py`: paper trading rules and ledger
+- `data/`: index history, quote snapshots, model forecasts, paper ledger
+- `reports/`: daily markdown reports
+
+## Known limits (v1)
+
+- Only about 2.5 months of history, so calibration is thin.
+- B200 trends, and the model misses that, so it's excluded from trading.
+- Kalshi GPU markets look dormant (Dec 2026 was finalized early), so there's no Kalshi collector yet.
+- The model doesn't use Vast or SF Compute supply data yet. That's the next edge.
