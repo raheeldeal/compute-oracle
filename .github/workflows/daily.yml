@@ -2,8 +2,8 @@ name: daily-run
 
 on:
   schedule:
-    - cron: "30 6 * * *"   # after Ornn's daily settle
-    - cron: "30 18 * * *"  # second quote snapshot
+    - cron: "41 6 * * *"   # after Ornn's daily settle
+    - cron: "41 18 * * *"  # second quote snapshot
   workflow_dispatch:
 
 permissions:
