@@ -1,17 +1,14 @@
 name: hourly-snapshot
 
-# GitHub's cron scheduler has not fired for this repo, so this workflow keeps
-# itself alive: each run takes ~5 hourly snapshots, then dispatches the next run.
-# It also starts daily-run in the 06 and 18 UTC hours.
-# The cron entry stays as a backstop in case the chain ever breaks.
+# GitHub's cron scheduler has not fired for this repo, so the workflow keeps itself
+# alive: each run takes one snapshot, queues the next run, then holds the
+# concurrency slot for ~55 minutes so the queued run starts about an hour later.
+# If a runner dies mid-wait, the queued run simply starts early, so the chain
+# can't break. The cron entry stays as a backstop.
 on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
-    inputs:
-      rounds:
-        description: "Snapshots to take in this run, one per hour"
-        default: "5"
 
 permissions:
   contents: write
@@ -24,34 +21,30 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Snapshot loop
-        env:
-          ROUNDS: ${{ github.event.inputs.rounds || '1' }}
-          GH_TOKEN: ${{ github.token }}
+      - name: Snapshot and commit
         run: |
           git config user.name "compute-oracle-bot"
           git config user.email "actions@users.noreply.github.com"
-          for i in $(seq 1 "$ROUNDS"); do
-            # GitHub's cron isn't firing, so this loop also kicks off the twice-daily full run
-            case "$(date -u +%H)" in 06|18) gh workflow run daily-run --repo "$GITHUB_REPOSITORY" --ref main || true ;; esac
-            git pull --rebase -q || true
-            python -m oracle.cli snapshot || echo "snapshot failed, continuing"
-            git add data
-            if ! git diff --cached --quiet; then
-              git commit -q -m "Snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
-              for t in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
-            fi
-            [ "$i" -lt "$ROUNDS" ] && sleep 3540
-          done
-      - name: Dispatch the next run
+          python -m oracle.cli snapshot || echo "snapshot failed"
+          git add data
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+            for t in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          fi
+      - name: Start the twice-daily full run in the 06 and 18 UTC hours
+        run: |
+          case "$(date -u +%H)" in 06|18) gh workflow run daily-run --repo "$GITHUB_REPOSITORY" --ref main ;; esac
+      - name: Queue the next run, then hold the slot
         if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run hourly-snapshot --repo ${{ github.repository }} --ref main -f rounds=5
+        run: |
+          gh workflow run hourly-snapshot --repo "$GITHUB_REPOSITORY" --ref main
+          sleep 3300
