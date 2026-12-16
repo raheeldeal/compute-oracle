@@ -5,6 +5,7 @@ name: hourly-snapshot
 # concurrency slot for ~55 minutes so the queued run starts about an hour later.
 # If a runner dies mid-wait, the queued run simply starts early, so the chain
 # can't break. The cron entry stays as a backstop.
+# Only one run waits per concurrency group, so extra triggers can't pile up.
 on:
   schedule:
     - cron: "17 * * * *"
@@ -43,8 +44,10 @@ jobs:
       - name: Start the twice-daily full run in the 06 and 18 UTC hours
         run: |
           case "$(date -u +%H)" in 06|18) gh workflow run daily-run --repo "$GITHUB_REPOSITORY" --ref main ;; esac
+      # Every run queues the next, including cron runs: a cron run can replace the
+      # queued dispatch run (only one run waits per concurrency group), and must
+      # carry the chain on.
       - name: Queue the next run, then hold the slot
-        if: github.event_name == 'workflow_dispatch'
         run: |
           gh workflow run hourly-snapshot --repo "$GITHUB_REPOSITORY" --ref main
           sleep 3300
