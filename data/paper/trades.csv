@@ -9,3 +9,12 @@ ts,event_slug,gpu,month,strike,side,price,shares,fee,cost,model_p,edge,status,pn
 2026-12-15T00:36:20Z,h200-average-rental-price-in-december-2026,h200,2026-12,6.5,NO,0.9,543.06,2.44377,491.2,0.9639,0.0594,open,0.0
 2026-12-15T19:13:25Z,b300-average-rental-price-in-december-2026,b300,2026-12,10.5,YES,0.63,751.19,8.75512,482.0,0.7628,0.1211,open,0.0
 2026-12-16T08:48:41Z,h100-average-rental-price-in-december-2026,h100,2026-12,2.7,YES,0.89,319.36,1.56327,285.79,0.97,0.0751,open,0.0
+2026-12-18T06:55:35Z,b300-average-rental-price-in-january-2027,b300,2027-01,9.5,YES,0.75,666.67,6.25003,506.25,0.8312,0.0718,open,0.0
+2026-12-18T06:55:35Z,b300-average-rental-price-in-january-2027,b300,2027-01,10.0,YES,0.59,847.46,10.25003,510.25,0.7437,0.1416,open,0.0
+2026-12-18T06:55:35Z,b300-average-rental-price-in-january-2027,b300,2027-01,10.5,YES,0.45,1074.44,13.2962,496.79,0.6209,0.1585,open,0.0
+2026-12-18T06:55:35Z,h100-average-rental-price-in-january-2027,h100,2027-01,2.3,YES,0.85,588.24,3.75003,503.75,0.9544,0.098,open,0.0
+2026-12-18T06:55:35Z,h100-average-rental-price-in-january-2027,h100,2027-01,2.4,YES,0.74,675.68,6.50004,506.5,0.9176,0.168,open,0.0
+2026-12-18T06:55:35Z,h100-average-rental-price-in-january-2027,h100,2027-01,2.5,YES,0.65,753.46,8.57061,498.32,0.8591,0.1978,open,0.0
+2026-12-18T06:55:35Z,h200-average-rental-price-in-january-2027,h200,2027-01,4.5,YES,0.814,614.25,4.65,504.65,0.8839,0.0623,open,0.0
+2026-12-18T06:55:35Z,h200-average-rental-price-in-january-2027,h200,2027-01,5.0,YES,0.61,819.67,9.74997,509.75,0.7108,0.0889,open,0.0
+2026-12-18T06:55:35Z,h200-average-rental-price-in-january-2027,h200,2027-01,6.5,NO,0.86,564.65,3.39919,489.0,0.92,0.054,open,0.0
