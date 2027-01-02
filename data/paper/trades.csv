@@ -18,3 +18,4 @@ ts,event_slug,gpu,month,strike,side,price,shares,fee,cost,model_p,edge,status,pn
 2026-12-18T06:55:35Z,h200-average-rental-price-in-january-2027,h200,2027-01,4.5,YES,0.814,614.25,4.65,504.65,0.8839,0.0623,open,0.0
 2026-12-18T06:55:35Z,h200-average-rental-price-in-january-2027,h200,2027-01,5.0,YES,0.61,819.67,9.74997,509.75,0.7108,0.0889,open,0.0
 2026-12-18T06:55:35Z,h200-average-rental-price-in-january-2027,h200,2027-01,6.5,NO,0.86,564.65,3.39919,489.0,0.92,0.054,open,0.0
+2027-01-02T00:03:56Z,b200-average-rental-price-in-january-2027,b200,2027-01,7.5,YES,0.52,642.53,8.01877,342.13,0.5841,0.0517,open,0.0
